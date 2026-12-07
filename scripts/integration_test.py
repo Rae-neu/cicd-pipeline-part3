@@ -36,8 +36,32 @@ def request(method, path, payload=None):
 def check(name, method, path, code, payload=None):
     status, body = request(method, path, payload)
     assert status == code, f"{name}: expected HTTP {code}, got {status}: {body}"
+    assert_storage_consistency()
     print(f"PASS {name} (HTTP {status})", flush=True)
     return json.loads(body) if body.strip().startswith(("{", "[")) else body
+
+def assert_storage_consistency():
+    items = aws("dynamodb", "scan",
+                "--table-name", "tasks").get("Items", [])
+    objects = aws("s3api", "list-objects-v2",
+                  "--bucket", "task-objects").get("Contents", [])
+
+    expected = {}
+    for item in items:
+        task_id = int(item["id"]["N"])
+        expected[f"tasks/{task_id}.json"] = {
+            "id": task_id,
+            "title": item["title"]["S"]
+        }
+
+    actual_keys = {obj["Key"] for obj in objects}
+    assert actual_keys == set(expected), "Storage keys mismatch"
+
+    for key, task in expected.items():
+        assert s3_json(key) == task, f"Storage data mismatch: {key}"
+
+    print("PASS DynamoDB and S3 consistency", flush=True)
+
 
 def db_task(id):
     obj = aws("dynamodb", "get-item", "--table-name", "tasks",

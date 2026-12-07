@@ -37,10 +37,10 @@ curl -i -X POST http://localhost:8081/tasks -H 'Content-Type: application/json' 
 ## Run all tests
 
 ```bash
-# Dockerized Go unit tests (exit code reflects test success/failure)
+# Run all Go unit tests and Python integration tests
 sh run-tests.sh
 
-# Full end-to-end API and AWS resource test (automatically starts/stops the stack)
+# Optional: run only the end-to-end integration tests
 python3 scripts/integration_test.py
 ```
 
@@ -65,8 +65,8 @@ Configure Slack using the repository Actions secret `SLACK_WEBHOOK_URL` (a Slack
 - `api/aws.go`, `api/dynamodb.go`, `api/s3.go` — LocalStack clients and persistence
 - `localstack/init/ready.d/` — local AWS resource initialization
 - `compose.app.yml` / `run-api.sh` — application stack and launcher
-- `compose.test.yml` / `run-tests.sh` — unit test stack and launcher
-- `scripts/integration_test.py` — end-to-end checks
+- `compose.test.yml` / `run-tests.sh` — Dockerized unit test stack and unified test launcher
+- `scripts/integration_test.py` — end-to-end CRUD checks and DynamoDB/S3 consistency validation
 - `.github/workflows/ci.yml` — automated pipeline and Slack notification
 
 Repository: https://github.com/Rae-neu/cicd-pipeline-part3
