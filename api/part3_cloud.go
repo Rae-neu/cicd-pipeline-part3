@@ -76,6 +76,17 @@ func part3TasksHandler(w http.ResponseWriter, r *http.Request, db *dynamodb.Clie
 			http.Error(w, "Invalid task", http.StatusBadRequest)
 			return
 		}
+		existing, err := listTasks(r.Context(), db)
+		if err != nil {
+			part3StorageError(w, err)
+			return
+		}
+		for _, item := range existing {
+			if item.Title == title {
+				http.Error(w, "Task already exists", http.StatusConflict)
+				return
+			}
+		}
 		task := Task{ID: int(part3NextID.Add(1)), Title: title}
 		if err := saveTaskObject(r.Context(), storage, task); err != nil {
 			part3StorageError(w, err)

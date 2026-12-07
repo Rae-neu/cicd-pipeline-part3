@@ -68,6 +68,27 @@ def main():
         print("PASS POST persisted in both DynamoDB and S3", flush=True)
         assert check("GET task by ID", "GET", f"/tasks/{id}", 200) == created
         assert created in check("GET list includes task", "GET", "/tasks", 200)
+        for name, method, path, status, payload in [
+            ("POST duplicate task", "POST", "/tasks", 409,
+             {"title": created["title"]}),
+            ("PUT nonexistent task", "PUT", "/tasks/999999", 404,
+             {"title": "Missing task"}),
+            ("DELETE nonexistent task", "DELETE", "/tasks/999999", 404, None),
+        ]:
+            before_db = aws("dynamodb", "scan", "--table-name", "tasks")
+            before_s3 = aws("s3api", "list-objects-v2",
+                            "--bucket", "task-objects")
+            check(name, method, path, status, payload)
+            assert db_task(id)["title"]["S"] == created["title"]
+            assert s3_json(key) == created
+            assert not db_task(999999)
+            after_db = aws("dynamodb", "scan", "--table-name", "tasks")
+            after_s3 = aws("s3api", "list-objects-v2",
+                           "--bucket", "task-objects")
+            assert before_db.get("Items") == after_db.get("Items")
+            assert before_s3.get("Contents") == after_s3.get("Contents")
+            print("PASS rejected request preserved storage", flush=True)
+
         check("PUT invalid title", "PUT", f"/tasks/{id}", 400, {})
         updated = check("PUT update task", "PUT", f"/tasks/{id}", 200, {"title": "Updated integration"})
         assert updated["title"] == "Updated integration"
